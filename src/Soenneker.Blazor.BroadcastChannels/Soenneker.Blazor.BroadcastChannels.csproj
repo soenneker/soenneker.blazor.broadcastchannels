@@ -46,6 +46,6 @@
 
     <ItemGroup>
         <PackageReference Include="Soenneker.Atomics.ValueBools" Version="11.0.57" />
-        <PackageReference Include="Soenneker.Blazor.Utils.ModuleImport" Version="11.0.1953" />
+        <PackageReference Include="Soenneker.Blazor.Utils.ModuleImport" Version="11.0.1954" />
     </ItemGroup>
 </Project>
