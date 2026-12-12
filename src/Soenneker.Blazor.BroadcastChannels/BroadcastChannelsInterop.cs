@@ -33,20 +33,23 @@ public sealed class BroadcastChannelsInterop(IModuleImportUtil modules) : IBroad
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(onMessage);
         ArgumentNullException.ThrowIfNull(typeInfo);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        IJSObjectReference module = await Module(linked.Token);
+        cancellationToken.ThrowIfCancellationRequested();
+        CancellationToken lifetime = _lifetime.Token;
+        using var linked = cancellationToken.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime) : null;
+        CancellationToken token = linked?.Token ?? lifetime;
+        IJSObjectReference module = await Module(token);
         var channel = new BroadcastChannel<T>(name, module, onMessage, typeInfo, onError, id => _channels.TryRemove(id, out _));
         _channels.TryAdd(channel.Id, channel);
         try
         {
             try
             {
-                linked.Token.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 // Registration must finish before cancellation cleanup can close the JS object.
                 await module.InvokeVoidAsync("open", channel.Id, name, channel.Reference);
             }
             finally { channel.Registered.TrySetResult(); }
-            linked.Token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             return channel;
         }
         catch
@@ -65,8 +68,21 @@ public sealed class BroadcastChannelsInterop(IModuleImportUtil modules) : IBroad
     {
         if (!_disposed.TrySetTrue())
             return;
-        await _lifetime.CancelAsync();
-        try { await Task.WhenAll(_channels.Values.Select(item => item.DisposeAsync().AsTask())); }
-        finally { _lifetime.Dispose(); }
+        try
+        {
+            await _lifetime.CancelAsync();
+        }
+        finally
+        {
+            try
+            {
+                if (!_channels.IsEmpty)
+                    await Task.WhenAll(_channels.Values.Select(item => item.DisposeAsync().AsTask()));
+            }
+            finally
+            {
+                _lifetime.Dispose();
+            }
+        }
     }
 }
