@@ -15,7 +15,7 @@ internal sealed class BroadcastChannel<T> : IBroadcastChannel<T>
     private readonly Func<T, Task> _onMessage;
     private readonly Func<Exception, Task>? _onError;
     private readonly JsonTypeInfo<T> _typeInfo;
-    private readonly Action<string> _remove;
+    private readonly BroadcastChannelsInterop _owner;
     private ValueAtomicBool _disposed;
     private readonly object _disposeSync = new();
     private Task? _disposeTask;
@@ -24,14 +24,14 @@ internal sealed class BroadcastChannel<T> : IBroadcastChannel<T>
     internal TaskCompletionSource Registered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public string Name { get; }
     internal BroadcastChannel(string name, IJSObjectReference module, Func<T, Task> onMessage, JsonTypeInfo<T> typeInfo,
-        Func<Exception, Task>? onError, Action<string> remove)
+        Func<Exception, Task>? onError, BroadcastChannelsInterop owner)
     {
         Name = name;
         _module = module;
         _onMessage = onMessage;
         _typeInfo = typeInfo;
         _onError = onError;
-        _remove = remove;
+        _owner = owner;
         Reference = DotNetObjectReference.Create(this);
     }
     public async ValueTask Post(T message, CancellationToken cancellationToken = default)
@@ -78,7 +78,7 @@ internal sealed class BroadcastChannel<T> : IBroadcastChannel<T>
         finally
         {
             Reference.Dispose();
-            _remove(Id);
+            _owner.Remove(Id);
         }
     }
 }

@@ -38,7 +38,7 @@ public sealed class BroadcastChannelsInterop(IModuleImportUtil modules) : IBroad
         using var linked = cancellationToken.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime) : null;
         CancellationToken token = linked?.Token ?? lifetime;
         IJSObjectReference module = await Module(token);
-        var channel = new BroadcastChannel<T>(name, module, onMessage, typeInfo, onError, id => _channels.TryRemove(id, out _));
+        var channel = new BroadcastChannel<T>(name, module, onMessage, typeInfo, onError, this);
         _channels.TryAdd(channel.Id, channel);
         try
         {
@@ -58,6 +58,8 @@ public sealed class BroadcastChannelsInterop(IModuleImportUtil modules) : IBroad
             throw;
         }
     }
+    internal void Remove(string id) => _channels.TryRemove(id, out _);
+
     public ValueTask DisposeAsync()
     {
         lock (_disposeSync)
