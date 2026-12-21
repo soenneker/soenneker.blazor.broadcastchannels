@@ -14,7 +14,7 @@ namespace Soenneker.Blazor.BroadcastChannels;
 public sealed class BroadcastChannelsInterop(IModuleImportUtil modules) : IBroadcastChannelsInterop
 {
     private const string ModulePath = "./_content/Soenneker.Blazor.BroadcastChannels/js/broadcastchannelsinterop.js";
-    private readonly ConcurrentDictionary<string, IAsyncDisposable> _channels = new();
+    private readonly ConcurrentDictionary<string, IAsyncDisposable> _channels = new(concurrencyLevel: 4, capacity: 11);
     private readonly CancellationTokenSource _lifetime = new();
     private ValueAtomicBool _disposed;
     private readonly object _disposeSync = new();
@@ -79,7 +79,13 @@ public sealed class BroadcastChannelsInterop(IModuleImportUtil modules) : IBroad
             try
             {
                 if (!_channels.IsEmpty)
-                    await Task.WhenAll(_channels.Values.Select(item => item.DisposeAsync().AsTask()));
+                {
+                    var snapshot = _channels.Values;
+                    if (snapshot.Count == 1)
+                        await snapshot.Single().DisposeAsync();
+                    else
+                        await Task.WhenAll(snapshot.Select(static item => item.DisposeAsync().AsTask()));
+                }
             }
             finally
             {
